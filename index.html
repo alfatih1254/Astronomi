@@ -1,0 +1,1090 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title> Pergerakan Tata Surya di Bima Sakti</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', Tahoma, sans-serif; }
+  
+  body {
+    background: #000;
+    overflow: hidden;
+    color: white;
+    height: 100vh;
+    width: 100vw;
+    cursor: default;
+  }
+
+  #galaxyCanvas {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    z-index: 1;
+  }
+
+  #solarSystem {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    z-index: 2;
+    pointer-events: none;
+  }
+
+  .sun {
+    position: absolute;
+    width: 50px;
+    height: 50px;
+    background: radial-gradient(circle, #fff5a0 0%, #ffeb3b 30%, #ff9800 70%, #f44336 100%);
+    border-radius: 50%;
+    box-shadow: 0 0 40px #ff9800, 0 0 80px #ff5722, 0 0 120px #ff9800;
+    transform: translate(-50%, -50%);
+    z-index: 10;
+    pointer-events: auto;
+    cursor: pointer;
+    transition: transform 0.3s;
+  }
+
+  .sun:hover { transform: translate(-50%, -50%) scale(1.2); }
+
+  .orbit {
+    position: absolute;
+    border: 1px dashed rgba(255, 255, 255, 0.15);
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+  }
+
+  .planet-wrapper {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    pointer-events: auto;
+    cursor: pointer;
+    z-index: 20;
+  }
+
+  .planet {
+    border-radius: 50%;
+    transition: transform 0.3s;
+    position: relative;
+  }
+
+  .planet-wrapper:hover .planet {
+    transform: scale(1.8);
+    box-shadow: 0 0 20px currentColor;
+  }
+
+  .planet-label {
+    position: absolute;
+    top: 100%;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 11px;
+    color: white;
+    white-space: nowrap;
+    text-shadow: 0 0 5px black, 0 0 10px black;
+    margin-top: 6px;
+    pointer-events: none;
+    background: rgba(0, 0, 0, 0.6);
+    padding: 3px 8px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    font-weight: 600;
+  }
+
+  .saturn-ring {
+    position: absolute;
+    width: 180%;
+    height: 35%;
+    border: 2px solid rgba(234, 214, 184, 0.7);
+    border-radius: 50%;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%) rotateX(75deg);
+    pointer-events: none;
+  }
+
+  /* Header */
+  .header {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%;
+    padding: 20px;
+    z-index: 100;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    pointer-events: none;
+  }
+
+  .header > * { pointer-events: auto; }
+
+  .title-box {
+    background: rgba(0, 0, 0, 0.6);
+    backdrop-filter: blur(10px);
+    padding: 15px 25px;
+    border-radius: 15px;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+  }
+
+  .title-box h1 {
+    font-size: 1.5em;
+    background: linear-gradient(135deg, #00f5ff, #b026ff);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin-bottom: 5px;
+  }
+
+  .title-box p {
+    color: #8892b0;
+    font-size: 0.85em;
+  }
+
+  /* Controls */
+  .controls {
+    background: rgba(0, 0, 0, 0.6);
+    backdrop-filter: blur(10px);
+    padding: 15px 20px;
+    border-radius: 15px;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    display: flex;
+    gap: 15px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+
+  .control-btn {
+    background: rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    color: white;
+    padding: 8px 15px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 0.9em;
+    transition: all 0.3s;
+  }
+
+  .control-btn:hover {
+    background: rgba(0, 245, 255, 0.2);
+    border-color: #00f5ff;
+  }
+
+  .control-btn.active {
+    background: rgba(0, 245, 255, 0.3);
+    border-color: #00f5ff;
+  }
+
+  .speed-control {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: #8892b0;
+    font-size: 0.85em;
+  }
+
+  .speed-control input[type="range"] {
+    width: 100px;
+    accent-color: #00f5ff;
+  }
+
+  /* Info Panel */
+  .info-panel {
+    position: fixed;
+    top: 0;
+    right: -500px;
+    width: 450px;
+    max-width: 90vw;
+    height: 100vh;
+    background: linear-gradient(135deg, rgba(10, 14, 39, 0.98), rgba(20, 25, 60, 0.98));
+    backdrop-filter: blur(20px);
+    border-left: 2px solid rgba(176, 38, 255, 0.5);
+    padding: 30px 25px;
+    overflow-y: auto;
+    transition: right 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+    z-index: 1000;
+    box-shadow: -10px 0 50px rgba(0, 0, 0, 0.8);
+  }
+
+  .info-panel.show { right: 0; }
+
+  .info-panel::-webkit-scrollbar { width: 6px; }
+  .info-panel::-webkit-scrollbar-track { background: rgba(255,255,255,0.05); }
+  .info-panel::-webkit-scrollbar-thumb { background: #b026ff; border-radius: 3px; }
+
+  .close-btn {
+    position: absolute;
+    top: 15px;
+    right: 15px;
+    background: rgba(255, 0, 100, 0.2);
+    border: 1px solid rgba(255, 0, 100, 0.5);
+    color: #ff0064;
+    width: 35px;
+    height: 35px;
+    border-radius: 50%;
+    cursor: pointer;
+    font-weight: bold;
+    font-size: 18px;
+    transition: all 0.3s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .close-btn:hover {
+    background: rgba(255, 0, 100, 0.4);
+    transform: rotate(90deg);
+  }
+
+  .planet-display {
+    text-align: center;
+    margin-bottom: 20px;
+    padding-bottom: 20px;
+    border-bottom: 1px solid rgba(255,255,255,0.1);
+  }
+
+  .planet-emoji {
+    font-size: 5em;
+    margin-bottom: 10px;
+    animation: float 3s ease-in-out infinite;
+  }
+
+  @keyframes float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-10px); }
+  }
+
+  .planet-name {
+    font-size: 2em;
+    background: linear-gradient(135deg, #00f5ff, #b026ff);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    font-weight: bold;
+    margin-bottom: 5px;
+  }
+
+  .planet-type {
+    color: #8892b0;
+    font-size: 0.9em;
+    font-style: italic;
+  }
+
+  .section {
+    margin-bottom: 20px;
+  }
+
+  .section-title {
+    color: #00f5ff;
+    font-size: 1.1em;
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding-bottom: 5px;
+    border-bottom: 1px solid rgba(0, 245, 255, 0.2);
+  }
+
+  .section p {
+    color: #ccd6f6;
+    line-height: 1.7;
+    font-size: 0.95em;
+  }
+
+  .stats-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .stat-box {
+    background: rgba(176, 38, 255, 0.1);
+    border: 1px solid rgba(176, 38, 255, 0.3);
+    padding: 12px;
+    border-radius: 10px;
+    transition: all 0.3s;
+  }
+
+  .stat-box:hover {
+    background: rgba(176, 38, 255, 0.2);
+    transform: translateY(-2px);
+  }
+
+  .stat-label {
+    color: #8892b0;
+    font-size: 0.75em;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-bottom: 5px;
+  }
+
+  .stat-value {
+    color: white;
+    font-size: 1.05em;
+    font-weight: bold;
+  }
+
+  .facts-list {
+    list-style: none;
+    padding: 0;
+  }
+
+  .facts-list li {
+    padding: 8px 0 8px 25px;
+    position: relative;
+    color: #ccd6f6;
+    font-size: 0.9em;
+    line-height: 1.5;
+    border-bottom: 1px solid rgba(255,255,255,0.05);
+  }
+
+  .facts-list li::before {
+    content: '✨';
+    position: absolute;
+    left: 0;
+  }
+
+  .mission-tag {
+    display: inline-block;
+    background: rgba(0, 245, 255, 0.15);
+    border: 1px solid rgba(0, 245, 255, 0.4);
+    padding: 5px 12px;
+    border-radius: 15px;
+    font-size: 0.8em;
+    color: #00f5ff;
+    margin: 3px;
+  }
+
+  /* Bottom Info */
+  .bottom-info {
+    position: fixed;
+    bottom: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(0, 0, 0, 0.6);
+    backdrop-filter: blur(10px);
+    padding: 12px 25px;
+    border-radius: 25px;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    z-index: 100;
+    display: flex;
+    gap: 20px;
+    font-size: 0.85em;
+    color: #8892b0;
+  }
+
+  .bottom-info span {
+    color: #00f5ff;
+    font-weight: bold;
+  }
+
+  @media (max-width: 768px) {
+    .header { flex-direction: column; gap: 10px; }
+    .title-box h1 { font-size: 1.2em; }
+    .controls { padding: 10px; gap: 8px; }
+    .control-btn { padding: 6px 10px; font-size: 0.8em; }
+    .bottom-info { flex-wrap: wrap; justify-content: center; gap: 10px; }
+    .planet-label { font-size: 9px; padding: 2px 6px; }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="galaxyCanvas"></canvas>
+<div id="solarSystem"></div>
+
+<div class="header">
+  <div class="title-box">
+    <h1> Tata Surya dalam Bima Sakti</h1>
+    <p>Lihat pergerakan tata surya kita mengelilingi pusat galaksi</p>
+  </div>
+  
+  <div class="controls">
+    <button class="control-btn active" id="playPauseBtn" onclick="togglePlay()">️ Pause</button>
+    <button class="control-btn" onclick="resetView()">🔄 Reset</button>
+    <button class="control-btn" id="viewBtn" onclick="toggleView()">🌌 View: Bima Sakti</button>
+    <div class="speed-control">
+      <span>🐢</span>
+      <input type="range" id="speedSlider" min="0.1" max="5" step="0.1" value="1">
+      <span>🐇</span>
+      <span id="speedValue">1x</span>
+    </div>
+  </div>
+</div>
+
+<div class="bottom-info">
+  <div>🌍 Posisi Tata Surya: <span id="solarPos">0°</span></div>
+  <div>⏱️ Waktu Simulasi: <span id="simTime">0 tahun</span></div>
+  <div>🌀 Orbit Galaksi: <span id="galaxyOrbit">0%</span></div>
+</div>
+
+<div class="info-panel" id="infoPanel">
+  <button class="close-btn" onclick="closePanel()">✕</button>
+  <div id="panelContent"></div>
+</div>
+
+<script>
+// ============ CONFIGURATION ============
+const CONFIG = {
+  GALAXY_CENTER_X: 0,
+  GALAXY_CENTER_Y: 0,
+  SOLAR_ORBIT_RADIUS: 0, // akan di-set saat resize
+  SOLAR_ORBIT_SPEED: 0.0003, // kecepatan tata surya mengelilingi galaksi
+  STAR_COUNT: 300,
+  NEBULA_COUNT: 5
+};
+
+// ============ PLANET DATA ============
+const PLANETS_DATA = [
+  {
+    name: 'Merkurius',
+    color: '#8c7853',
+    size: 8,
+    orbit: 60,
+    speed: 0.04,
+    emoji: '☿️',
+    type: 'Planet Terestrial (Berbatu)',
+    desc: 'Merkurius adalah planet terkecil dan terdekat dengan Matahari. Meskipun paling dekat dengan Matahari, Merkurius BUKAN planet terpanas (Venus lebih panas!). Permukaannya penuh kawah seperti Bulan karena tidak memiliki atmosfer yang melindungi dari asteroid.',
+    stats: {
+      'Jarak ke Matahari': '58 juta km',
+      'Diameter': '4,879 km',
+      'Suhu': '-173°C s/d 427°C',
+      'Hari': '59 hari Bumi',
+      'Tahun': '88 hari Bumi',
+      'Bulan': '0',
+      'Gravitasi': '3.7 m/s²',
+      'Atmosfer': 'Sangat tipis'
+    },
+    facts: [
+      'Planet terkecil di tata surya',
+      'Satu hari di Merkurius = 59 hari di Bumi',
+      'Tidak memiliki satelit alami (bulan)',
+      'Perbedaan suhu siang & malam paling ekstrem: 600°C',
+      'Memiliki inti besi raksasa (75% dari radius planet)',
+      'Dinamai dari dewa kurir Romawi karena orbitnya cepat'
+    ],
+    missions: ['Mariner 10', 'MESSENGER', 'BepiColombo']
+  },
+  {
+    name: 'Venus',
+    color: '#e3bb76',
+    size: 12,
+    orbit: 90,
+    speed: 0.03,
+    emoji: '♀️',
+    type: 'Planet Terestrial (Berbatu)',
+    desc: 'Venus adalah planet terpanas di tata surya dengan suhu permukaan 462°C - cukup panas untuk melelehkan timah! Disebut "kembaran Bumi" karena ukurannya mirip, tapi kondisinya sangat berbeda. Venus berotasi TERBALIK (Matahari terbit di barat!).',
+    stats: {
+      'Jarak ke Matahari': '108 juta km',
+      'Diameter': '12,104 km',
+      'Suhu Permukaan': '462°C',
+      'Hari': '243 hari Bumi',
+      'Tahun': '225 hari Bumi',
+      'Bulan': '0',
+      'Gravitasi': '8.87 m/s²',
+      'Atmosfer': 'CO₂ tebal (efek rumah kaca)'
+    },
+    facts: [
+      'Planet terpanas di tata surya (lebih panas dari Merkurius!)',
+      'Berotasi terbalik - Matahari terbit di BARAT',
+      'Satu hari di Venus lebih lama dari satu tahunnya',
+      'Tekanan atmosfer 90x lebih tinggi dari Bumi',
+      'Disebut "Bintang Kejora" saat terlihat di langit',
+      'Hujan asam sulfat terjadi di atmosfernya'
+    ],
+    missions: ['Venera (USSR)', 'Magellan', 'Akatsuki', 'DAVINCI+']
+  },
+  {
+    name: 'Bumi',
+    color: '#6b93d6',
+    size: 13,
+    orbit: 125,
+    speed: 0.025,
+    emoji: '🌍',
+    type: 'Planet Terestrial (Berbatu)',
+    desc: 'Bumi adalah satu-satunya planet yang diketahui memiliki kehidupan! 71% permukaannya adalah air, membuatnya terlihat biru dari luar angkasa. Bumi memiliki medan magnet yang melindungi dari radiasi Matahari dan atmosfer yang mendukung kehidupan.',
+    stats: {
+      'Jarak ke Matahari': '150 juta km',
+      'Diameter': '12,742 km',
+      'Suhu Rata-rata': '15°C',
+      'Hari': '24 jam',
+      'Tahun': '365.25 hari',
+      'Bulan': '1 (Luna)',
+      'Gravitasi': '9.8 m/s²',
+      'Atmosfer': '78% N₂, 21% O₂'
+    },
+    facts: [
+      'Satu-satunya planet dengan kehidupan yang diketahui',
+      '71% permukaan adalah air (lautan)',
+      'Memiliki medan magnet yang melindungi dari radiasi',
+      'Bumi berotasi dengan kecepatan 1,670 km/jam di khatulistiwa',
+      'Umur Bumi sekitar 4.54 miliar tahun',
+      'Satu-satunya planet yang tidak dinamai dari dewa'
+    ],
+    missions: ['ISS', 'Apollo', 'Hubble', 'James Webb', 'Banyak lagi!']
+  },
+  {
+    name: 'Mars',
+    color: '#c1440e',
+    size: 10,
+    orbit: 160,
+    speed: 0.02,
+    emoji: '️',
+    type: 'Planet Terestrial (Berbatu)',
+    desc: 'Mars dijuluki "Planet Merah" karena oksida besi (karat) di permukaannya. Mars memiliki gunung tertinggi di tata surya: Olympus Mons (21 km - 3x Everest!). Mars adalah target utama kolonisasi manusia di masa depan.',
+    stats: {
+      'Jarak ke Matahari': '228 juta km',
+      'Diameter': '6,779 km',
+      'Suhu': '-87°C s/d -5°C',
+      'Hari': '24.6 jam',
+      'Tahun': '687 hari Bumi',
+      'Bulan': '2 (Phobos & Deimos)',
+      'Gravitasi': '3.72 m/s²',
+      'Atmosfer': '95% CO₂ (sangat tipis)'
+    },
+    facts: [
+      'Memiliki gunung tertinggi: Olympus Mons (21 km)',
+      'Memiliki lembah terbesar: Valles Marineris (4,000 km)',
+      'Satu hari di Mars hampir sama dengan Bumi (24.6 jam)',
+      'Mars memiliki 4 musim seperti Bumi',
+      'Ada bukti air mengalir di masa lalu',
+      'Target utama kolonisasi manusia (SpaceX, NASA)'
+    ],
+    missions: ['Viking', 'Curiosity', 'Perseverance', 'Ingenuity', 'Hope']
+  },
+  {
+    name: 'Jupiter',
+    color: '#d8ca9d',
+    size: 24,
+    orbit: 210,
+    speed: 0.013,
+    emoji: '',
+    type: 'Gas Raksasa',
+    desc: 'Jupiter adalah planet TERBESAR di tata surya - bisa menampung 1,300 Bumi di dalamnya! Great Red Spot-nya adalah badai raksasa yang sudah berlangsung lebih dari 350 tahun. Jupiter memiliki 95 bulan yang diketahui!',
+    stats: {
+      'Jarak ke Matahari': '778 juta km',
+      'Diameter': '139,820 km',
+      'Suhu Awan': '-145°C',
+      'Hari': '9.9 jam',
+      'Tahun': '12 tahun Bumi',
+      'Bulan': '95',
+      'Gravitasi': '24.79 m/s²',
+      'Atmosfer': 'H₂ & He'
+    },
+    facts: [
+      'Planet terbesar - 11x diameter Bumi',
+      'Great Red Spot adalah badai 350+ tahun (lebih besar dari Bumi)',
+      'Hari terpendek di tata surya (9.9 jam)',
+      'Memiliki 95 bulan, termasuk 4 Galilean moons',
+      'Medan magnet 20,000x lebih kuat dari Bumi',
+      'Bisa melindungi Bumi dari asteroid (gravitasi besar)'
+    ],
+    missions: ['Pioneer 10', 'Voyager', 'Galileo', 'Juno']
+  },
+  {
+    name: 'Saturnus',
+    color: '#ead6b8',
+    size: 20,
+    orbit: 260,
+    speed: 0.009,
+    emoji: '♄',
+    type: 'Gas Raksasa',
+    desc: 'Saturnus terkenal dengan cincinnya yang spektakuler, terbuat dari miliaran partikel es dan batuan. Saturnus adalah planet dengan densitas terendah - jika ada kolam raksasa, Saturnus akan MENGAPUNG di air!',
+    stats: {
+      'Jarak ke Matahari': '1.4 miliar km',
+      'Diameter': '116,460 km',
+      'Suhu Awan': '-178°C',
+      'Hari': '10.7 jam',
+      'Tahun': '29 tahun Bumi',
+      'Bulan': '146',
+      'Gravitasi': '10.44 m/s²',
+      'Atmosfer': 'H₂ & He'
+    },
+    facts: [
+      'Cincinnya lebarnya 282,000 km tapi tebalnya hanya 10 meter',
+      'Planet dengan densitas terendah - bisa mengapung di air!',
+      'Memiliki 146 bulan - terbanyak di tata surya',
+      'Titan (bulannya) memiliki atmosfer & danau metana',
+      'Angin di Saturnus bisa mencapai 1,800 km/jam',
+      'Cincinnya akan hilang dalam 100 juta tahun'
+    ],
+    missions: ['Pioneer 11', 'Voyager', 'Cassini-Huygens']
+  },
+  {
+    name: 'Uranus',
+    color: '#d1e7e7',
+    size: 16,
+    orbit: 305,
+    speed: 0.006,
+    emoji: '⛢',
+    type: 'Es Raksasa',
+    desc: 'Uranus adalah planet unik yang BEROTASI MIRING 98° - seperti menggelinding di orbitnya! Ini kemungkinan karena tabrakan besar di masa lalu. Uranus berwarna biru-hijau karena metana di atmosfernya.',
+    stats: {
+      'Jarak ke Matahari': '2.9 miliar km',
+      'Diameter': '50,724 km',
+      'Suhu': '-224°C',
+      'Hari': '17 jam',
+      'Tahun': '84 tahun Bumi',
+      'Bulan': '27',
+      'Gravitasi': '8.87 m/s²',
+      'Atmosfer': 'H₂, He, CH₄'
+    },
+    facts: [
+      'Berotasi miring 98° - seperti menggelinding',
+      'Planet terdingin di tata surya (-224°C)',
+      'Memiliki 13 cincin (tapi sangat redup)',
+      'Dinamai dari dewa langit Yunani',
+      'Satu musim di Uranus = 21 tahun Bumi',
+      'Ditemukan oleh William Herschel tahun 1781'
+    ],
+    missions: ['Voyager 2 (satu-satunya)']
+  },
+  {
+    name: 'Neptunus',
+    color: '#5b5ddf',
+    size: 15,
+    orbit: 345,
+    speed: 0.005,
+    emoji: '',
+    type: 'Es Raksasa',
+    desc: 'Neptunus adalah planet terjauh dari Matahari dengan angin TERCEPAT di tata surya (2,100 km/jam)! Neptunus berwarna biru tua yang indah karena metana. Neptunus ditemukan melalui MATEMATIKA sebelum dilihat langsung!',
+    stats: {
+      'Jarak ke Matahari': '4.5 miliar km',
+      'Diameter': '49,244 km',
+      'Suhu': '-214°C',
+      'Hari': '16 jam',
+      'Tahun': '165 tahun Bumi',
+      'Bulan': '14',
+      'Gravitasi': '11.15 m/s²',
+      'Atmosfer': 'H₂, He, CH₄'
+    },
+    facts: [
+      'Angin tercepat di tata surya: 2,100 km/jam',
+      'Ditemukan via perhitungan matematika (1846)',
+      'Satu tahun Neptunus = 165 tahun Bumi',
+      'Memiliki Great Dark Spot (badai seperti Jupiter)',
+      'Triton (bulannya) mengorbit terbalik',
+      'Hanya dikunjungi Voyager 2 (1989)'
+    ],
+    missions: ['Voyager 2']
+  }
+];
+
+const SUN_DATA = {
+  name: 'Matahari',
+  emoji: '☀️',
+  type: 'Bintang Katai Kuning (G2V)',
+  desc: 'Matahari adalah bintang di pusat tata surya kita. Mengandung 99.86% massa seluruh tata surya! Matahari adalah bola raksasa plasma panas yang menghasilkan energi melalui fusi nuklir (mengubah hidrogen menjadi helium). Bersama tata surya, Matahari mengorbit pusat Bima Sakti dengan kecepatan 220 km/detik, membutuhkan 225-250 juta tahun untuk satu putaran penuh (1 tahun galaksi).',
+  stats: {
+    'Tipe': 'Bintang Katai Kuning',
+    'Diameter': '1.4 juta km',
+    'Suhu Permukaan': '5,500°C',
+    'Suhu Inti': '15 juta °C',
+    'Umur': '4.6 miliar tahun',
+    'Massa': '330,000x Bumi',
+    'Kecepatan Orbit Galaksi': '220 km/detik',
+    'Periode Orbit Galaksi': '225-250 juta tahun'
+  },
+  facts: [
+    'Mengandung 99.86% massa tata surya',
+    'Cahaya Matahari butuh 8 menit 20 detik sampai ke Bumi',
+    'Setiap detik, 4 juta ton materi diubah jadi energi',
+    'Matahari akan menjadi raksasa merah dalam 5 miliar tahun',
+    '1.3 juta Bumi bisa muat di dalam Matahari',
+    'Tata surya kita sudah mengorbit Bima Sakti ~20 kali sejak Matahari lahir'
+  ],
+  missions: ['SOHO', 'SDO', 'Parker Solar Probe', 'Solar Orbiter']
+};
+
+// ============ STATE ============
+let state = {
+  playing: true,
+  speed: 1,
+  solarAngle: 0, // posisi tata surya di orbit galaksi
+  simYears: 0,
+  planets: [],
+  stars: [],
+  nebulae: [],
+  galaxyCenterX: 0,
+  galaxyCenterY: 0,
+  solarOrbitRadius: 0,
+  viewMode: 'galaxy' // 'galaxy' atau 'solar'
+};
+
+// ============ CANVAS SETUP ============
+const canvas = document.getElementById('galaxyCanvas');
+const ctx = canvas.getContext('2d');
+
+function resizeCanvas() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+  state.galaxyCenterX = canvas.width / 2;
+  state.galaxyCenterY = canvas.height / 2;
+  state.solarOrbitRadius = Math.min(canvas.width, canvas.height) * 0.35;
+  CONFIG.GALAXY_CENTER_X = state.galaxyCenterX;
+  CONFIG.GALAXY_CENTER_Y = state.galaxyCenterY;
+  CONFIG.SOLAR_ORBIT_RADIUS = state.solarOrbitRadius;
+  initStars();
+  initNebulae();
+  createSolarSystem();
+}
+
+window.addEventListener('resize', resizeCanvas);
+
+// ============ STARS ============
+function initStars() {
+  state.stars = [];
+  for (let i = 0; i < CONFIG.STAR_COUNT; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const dist = Math.random() * Math.max(canvas.width, canvas.height) * 0.7;
+    state.stars.push({
+      x: state.galaxyCenterX + Math.cos(angle) * dist,
+      y: state.galaxyCenterY + Math.sin(angle) * dist,
+      size: Math.random() * 1.5 + 0.5,
+      brightness: Math.random(),
+      twinkleSpeed: Math.random() * 0.02 + 0.01
+    });
+  }
+}
+
+// ============ NEBULAE ============
+function initNebulae() {
+  state.nebulae = [];
+  const colors = ['rgba(100, 0, 200, 0.15)', 'rgba(0, 100, 200, 0.15)', 'rgba(200, 0, 100, 0.12)', 'rgba(0, 200, 150, 0.1)'];
+  for (let i = 0; i < CONFIG.NEBULA_COUNT; i++) {
+    const angle = (Math.PI * 2 / CONFIG.NEBULA_COUNT) * i;
+    const dist = state.solarOrbitRadius * (0.5 + Math.random() * 0.5);
+    state.nebulae.push({
+      x: state.galaxyCenterX + Math.cos(angle) * dist,
+      y: state.galaxyCenterY + Math.sin(angle) * dist,
+      radius: 100 + Math.random() * 150,
+      color: colors[i % colors.length]
+    });
+  }
+}
+
+// ============ DRAW GALAXY ============
+function drawGalaxy() {
+  // Background
+  ctx.fillStyle = '#000008';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  
+  // Draw nebulae
+  state.nebulae.forEach(neb => {
+    const gradient = ctx.createRadialGradient(neb.x, neb.y, 0, neb.x, neb.y, neb.radius);
+    gradient.addColorStop(0, neb.color);
+    gradient.addColorStop(1, 'transparent');
+    ctx.fillStyle = gradient;
+    ctx.fillRect(neb.x - neb.radius, neb.y - neb.radius, neb.radius * 2, neb.radius * 2);
+  });
+  
+  // Draw spiral arms
+  drawSpiralArms();
+  
+  // Draw stars
+  state.stars.forEach(star => {
+    star.brightness += star.twinkleSpeed;
+    const alpha = 0.3 + Math.abs(Math.sin(star.brightness)) * 0.7;
+    ctx.fillStyle = `rgba(255, 255, 255, ${alpha})`;
+    ctx.beginPath();
+    ctx.arc(star.x, star.y, star.size, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  
+  // Draw galaxy center (bright core)
+  const coreGradient = ctx.createRadialGradient(
+    state.galaxyCenterX, state.galaxyCenterY, 0,
+    state.galaxyCenterX, state.galaxyCenterY, 80
+  );
+  coreGradient.addColorStop(0, 'rgba(255, 255, 200, 0.8)');
+  coreGradient.addColorStop(0.3, 'rgba(255, 200, 100, 0.4)');
+  coreGradient.addColorStop(1, 'transparent');
+  ctx.fillStyle = coreGradient;
+  ctx.beginPath();
+  ctx.arc(state.galaxyCenterX, state.galaxyCenterY, 80, 0, Math.PI * 2);
+  ctx.fill();
+  
+  // Draw solar orbit path
+  ctx.strokeStyle = 'rgba(0, 245, 255, 0.2)';
+  ctx.lineWidth = 2;
+  ctx.setLineDash([5, 5]);
+  ctx.beginPath();
+  ctx.arc(state.galaxyCenterX, state.galaxyCenterY, state.solarOrbitRadius, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  
+  // Draw solar system position marker
+  const solarX = state.galaxyCenterX + Math.cos(state.solarAngle) * state.solarOrbitRadius;
+  const solarY = state.galaxyCenterY + Math.sin(state.solarAngle) * state.solarOrbitRadius;
+  
+  // Glow
+  const solarGlow = ctx.createRadialGradient(solarX, solarY, 0, solarX, solarY, 30);
+  solarGlow.addColorStop(0, 'rgba(255, 200, 100, 0.6)');
+  solarGlow.addColorStop(1, 'transparent');
+  ctx.fillStyle = solarGlow;
+  ctx.beginPath();
+  ctx.arc(solarX, solarY, 30, 0, Math.PI * 2);
+  ctx.fill();
+  
+  // Label
+  ctx.fillStyle = '#00f5ff';
+  ctx.font = 'bold 12px Arial';
+  ctx.textAlign = 'center';
+  ctx.fillText('🌞 Tata Surya Kita', solarX, solarY - 40);
+  
+  // Galaxy center label
+  ctx.fillStyle = '#ffd700';
+  ctx.font = 'bold 14px Arial';
+  ctx.fillText('Pusat Bima Sakti', state.galaxyCenterX, state.galaxyCenterY + 100);
+  ctx.font = '11px Arial';
+  ctx.fillStyle = '#8892b0';
+  ctx.fillText('(Sagittarius A*)', state.galaxyCenterX, state.galaxyCenterY + 115);
+}
+
+function drawSpiralArms() {
+  ctx.strokeStyle = 'rgba(150, 100, 255, 0.15)';
+  ctx.lineWidth = 20;
+  ctx.lineCap = 'round';
+  
+  for (let arm = 0; arm < 4; arm++) {
+    const armOffset = (Math.PI * 2 / 4) * arm;
+    ctx.beginPath();
+    for (let i = 0; i < 100; i++) {
+      const t = i / 100;
+      const angle = armOffset + t * Math.PI * 3;
+      const dist = t * Math.max(canvas.width, canvas.height) * 0.45;
+      const x = state.galaxyCenterX + Math.cos(angle) * dist;
+      const y = state.galaxyCenterY + Math.sin(angle) * dist;
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  }
+}
+
+// ============ SOLAR SYSTEM ============
+function createSolarSystem() {
+  const container = document.getElementById('solarSystem');
+  container.innerHTML = '';
+  state.planets = [];
+  
+  // Sun
+  const sun = document.createElement('div');
+  sun.className = 'sun';
+  sun.onclick = () => showInfo('sun');
+  sun.title = 'Matahari - Klik untuk info';
+  container.appendChild(sun);
+  
+  // Planets
+  PLANETS_DATA.forEach((pData, i) => {
+    // Orbit
+    const orbit = document.createElement('div');
+    orbit.className = 'orbit';
+    orbit.style.width = pData.orbit * 2 + 'px';
+    orbit.style.height = pData.orbit * 2 + 'px';
+    container.appendChild(orbit);
+    
+    // Planet wrapper
+    const wrapper = document.createElement('div');
+    wrapper.className = 'planet-wrapper';
+    wrapper.onclick = (e) => { e.stopPropagation(); showInfo(i); };
+    wrapper.title = pData.name + ' - Klik untuk info';
+    
+    // Planet
+    const planet = document.createElement('div');
+    planet.className = 'planet';
+    planet.style.width = pData.size + 'px';
+    planet.style.height = pData.size + 'px';
+    planet.style.background = `radial-gradient(circle at 30% 30%, ${pData.color}, #000)`;
+    planet.style.boxShadow = `0 0 15px ${pData.color}, 0 0 30px ${pData.color}80, inset -3px -3px 8px rgba(0,0,0,0.5)`;
+    planet.style.color = pData.color;
+    
+    // Saturn ring
+    if (pData.name === 'Saturnus') {
+      const ring = document.createElement('div');
+      ring.className = 'saturn-ring';
+      planet.appendChild(ring);
+    }
+    
+    // Label
+    const label = document.createElement('div');
+    label.className = 'planet-label';
+    label.textContent = pData.name;
+    planet.appendChild(label);
+    
+    wrapper.appendChild(planet);
+    container.appendChild(wrapper);
+    
+    state.planets.push({
+      data: pData,
+      angle: Math.random() * Math.PI * 2,
+      element: wrapper,
+      orbitElement: orbit
+    });
+  });
+}
+
+function updateSolarSystemPosition() {
+  const container = document.getElementById('solarSystem');
+  const solarX = state.galaxyCenterX + Math.cos(state.solarAngle) * state.solarOrbitRadius;
+  const solarY = state.galaxyCenterY + Math.sin(state.solarAngle) * state.solarOrbitRadius;
+  
+  // Position sun at solar system center
+  const sun = container.querySelector('.sun');
+  if (sun) {
+    sun.style.left = solarX + 'px';
+    sun.style.top = solarY + 'px';
+  }
+  
+  // Position orbits and planets relative to sun
+  state.planets.forEach(p => {
+    p.orbitElement.style.left = solarX + 'px';
+    p.orbitElement.style.top = solarY + 'px';
+    
+    const px = solarX + Math.cos(p.angle) * p.data.orbit;
+    const py = solarY + Math.sin(p.angle) * p.data.orbit;
+    p.element.style.left = px + 'px';
+    p.element.style.top = py + 'px';
+  });
+}
+
+// ============ ANIMATION LOOP ============
+let lastTime = 0;
+function animate(timestamp) {
+  const deltaTime = timestamp - lastTime;
+  lastTime = timestamp;
+  
+  if (state.playing) {
+    // Update solar system orbit around galaxy
+    state.solarAngle += CONFIG.SOLAR_ORBIT_SPEED * state.speed;
+    if (state.solarAngle > Math.PI * 2) state.solarAngle -= Math.PI * 2;
+    
+    // Update planet orbits around sun
+    state.planets.forEach(p => {
+      p.angle += p.data.speed * state.speed;
+      if (p.angle > Math.PI * 2) p.angle -= Math.PI * 2;
+    });
+    
+    // Update simulation years (1 full galaxy orbit = ~225 million years)
+    state.simYears += (CONFIG.SOLAR_ORBIT_SPEED * state.speed * 225000000) / (Math.PI * 2);
+  }
+  
+  // Draw
+  drawGalaxy();
+  updateSolarSystemPosition();
+  updateHUD();
+  
+  requestAnimationFrame(animate);
+}
+
+// ============ HUD ============
+function updateHUD() {
+  const degrees = Math.floor((state.solarAngle * 180) / Math.PI);
+  document.getElementById('solarPos').textContent = degrees + '°';
+  document.getElementById('simTime').textContent = Math.floor(state.simYears).toLocaleString() + ' tahun';
+  const orbitPercent = ((state.solarAngle / (Math.PI * 2)) * 100).toFixed(1);
+  document.getElementById('galaxyOrbit').textContent = orbitPercent + '%';
+}
+
+// ============ INFO PANEL ============
+function showInfo(index) {
+  const data = index === 'sun' ? SUN_DATA : PLANETS_DATA[index];
+  const panel = document.getElementById('infoPanel');
+  const content = document.getElementById('panelContent');
+
+  content.innerHTML = `
+    <div class="planet-display">
+      <div class="planet-emoji">${data.emoji}</div>
+      <div class="planet-name">${data.name}</div>
+      <div class="planet-type">${data.type}</div>
+    </div>
+
+    <div class="section">
+      <div class="section-title"> Tentang ${data.name}</div>
+      <p>${data.desc}</p>
+    </div>
+
+    <div class="section">
+      <div class="section-title">📊 Data & Statistik</div>
+      <div class="stats-grid">
+        ${Object.entries(data.stats).map(([key, val]) => `
+          <div class="stat-box">
+            <div class="stat-label">${key}</div>
+            <div class="stat-value">${val}</div>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">✨ Fakta Menarik</div>
+      <ul class="facts-list">
+        ${data.facts.map(f => `<li>${f}</li>`).join('')}
+      </ul>
+    </div>
+
+    <div class="section">
+      <div class="section-title">🚀 Misi Luar Angkasa</div>
+      <p style="margin-bottom: 10px; font-size: 0.9em;">Misi yang pernah mengunjungi/mempelajari ${data.name}:</p>
+      <div>
+        ${data.missions.map(m => `<span class="mission-tag">${m}</span>`).join('')}
+      </div>
+    </div>
+  `;
+
+  panel.classList.add('show');
+}
+
+function closePanel() {
+  document.getElementById('infoPanel').classList.remove('show');
+}
+
+// ============ CONTROLS ============
+function togglePlay() {
+  state.playing = !state.playing;
+  const btn = document.getElementById('playPauseBtn');
+  btn.textContent = state.playing ? '⏸️ Pause' : '▶️ Play';
+  btn.classList.toggle('active', state.playing);
+}
+
+function resetView() {
+  state.solarAngle = 0;
+  state.simYears = 0;
+  state.planets.forEach(p => {
+    p.angle = Math.random() * Math.PI * 2;
+  });
+}
+
+function toggleView() {
+  state.viewMode = state.viewMode === 'galaxy' ? 'solar' : 'galaxy';
+  const btn = document.getElementById('viewBtn');
+  btn.textContent = state.viewMode === 'galaxy' ? '🌌 View: Bima Sakti' : '☀️ View: Tata Surya';
+  // Zoom effect
+  if (state.viewMode === 'solar') {
+    document.getElementById('solarSystem').style.transform = 'scale(2)';
+  } else {
+    document.getElementById('solarSystem').style.transform = 'scale(1)';
+  }
+}
+
+// Speed slider
+document.getElementById('speedSlider').addEventListener('input', (e) => {
+  state.speed = parseFloat(e.target.value);
+  document.getElementById('speedValue').textContent = state.speed.toFixed(1) + 'x';
+});
+
+// Close panel on outside click
+document.addEventListener('click', (e) => {
+  const panel = document.getElementById('infoPanel');
+  if (panel.classList.contains('show') && !panel.contains(e.target) && !e.target.closest('.planet-wrapper') && !e.target.closest('.sun')) {
+    closePanel();
+  }
+});
+
+// ============ INIT ============
+resizeCanvas();
+requestAnimationFrame(animate);
+</script>
+</body>
+</html>
+
